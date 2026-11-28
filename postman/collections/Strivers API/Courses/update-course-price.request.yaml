@@ -1,0 +1,23 @@
+$kind: http-request
+name: Update Course Price
+method: PUT
+url: '{{base_url}}/api/courses/:id/price'
+order: 7000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+headers:
+  - key: Content-Type
+    value: application/json
+pathVariables:
+  - key: id
+    value: course_001
+body:
+  type: json
+  content: |-
+    {
+      "price": 999,
+      "priceInPaise": 99900
+    }

@@ -2,9 +2,9 @@ import React from 'react';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Avatar from '@mui/material/Avatar';
-import AttachMoneyIcon from '@mui/icons-material/AttachMoney';
-import VideocamOutlinedIcon from '@mui/icons-material/VideocamOutlined';
-import GridViewIcon from '@mui/icons-material/GridView';
+import SchoolIcon from '@mui/icons-material/School';
+import LiveTvIcon from '@mui/icons-material/LiveTv';
+import CodeIcon from '@mui/icons-material/Code';
 import ShoppingCartOutlinedIcon from '@mui/icons-material/ShoppingCartOutlined';
 import FlashOnIcon from '@mui/icons-material/FlashOn';
 import DescriptionOutlinedIcon from '@mui/icons-material/DescriptionOutlined';
@@ -12,22 +12,23 @@ import PeopleOutlineIcon from '@mui/icons-material/PeopleOutlined';
 import MenuBookOutlinedIcon from '@mui/icons-material/MenuBookOutlined';
 import RestoreOutlinedIcon from '@mui/icons-material/RestoreOutlined';
 import TimelineIcon from '@mui/icons-material/Timeline';
+import GridViewIcon from '@mui/icons-material/GridView';
 import HubIcon from '@mui/icons-material/Hub';
 import LogoutIcon from '@mui/icons-material/Logout';
 import appLogo from '../assets/favicon.ico';
 import './Sidebar.css';
 
 const NAV_ITEMS = [
-  { id: 'pricing', label: 'Pricing & Courses', icon: AttachMoneyIcon, badge: 'NEW', badgeType: 'badge-new' },
-  { id: 'masterclasses', label: 'Masterclasses & Live Sessions', icon: VideocamOutlinedIcon, badge: 'LIVE', badgeType: 'badge-live' },
-  { id: 'telemetry', label: 'System Telemetry', icon: GridViewIcon },
+  { id: 'courses', label: 'Courses & Masterclasses', icon: SchoolIcon, badge: 'CLIENT SYNC', badgeType: 'badge-live' },
+  { id: 'mentorship', label: 'Live Mentorship & Archives', icon: LiveTvIcon, badge: 'LIVE', badgeType: 'badge-new' },
+  { id: 'notes', label: 'Downloadable Notes Vault', icon: MenuBookOutlinedIcon, badge: 'DRM VAULT', badgeType: 'badge-react' },
+  { id: 'practice', label: 'Practice Sheets & Problems', icon: CodeIcon },
   { id: 'orders', label: 'Orders & Payments', icon: ShoppingCartOutlinedIcon },
-  { id: 'lifeline', label: 'Lifeline Hub', icon: FlashOnIcon, badge: 'REACT', badgeType: 'badge-react' },
   { id: 'tickets', label: 'PG Failure & Tickets', icon: DescriptionOutlinedIcon, badge: 'DISPUTES', badgeType: 'badge-disputes' },
+  { id: 'lifeline', label: 'Lifeline Customer Hub', icon: FlashOnIcon },
   { id: 'users', label: 'User Access Control', icon: PeopleOutlineIcon },
-  { id: 'practice', label: 'Practice Sheets & Roles', icon: MenuBookOutlinedIcon, badge: 'NEW', badgeType: 'badge-new' },
   { id: 'refunds', label: 'Refunds Console', icon: RestoreOutlinedIcon },
-  { id: 'audit', label: 'Audit & Security Logs', icon: TimelineIcon },
+  { id: 'telemetry', label: 'System Telemetry & Logs', icon: GridViewIcon },
   { id: 'aditya-integration', label: 'Aditya OS Link', icon: HubIcon, badge: 'API LINK', badgeType: 'badge-live' },
 ];
 

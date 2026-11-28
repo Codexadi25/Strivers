@@ -1,0 +1,4 @@
+$kind: collection
+name: Refunds
+description: 'Refund management endpoints (Admin only).'
+order: 8000

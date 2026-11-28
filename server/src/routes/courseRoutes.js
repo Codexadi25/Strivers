@@ -34,29 +34,7 @@ function formatPublicCourse(c) {
     sessionDate: c.sessionDate || 'Sunday, 11:00 AM IST',
     targetCountdown: c.targetCountdown || null,
     secretPasscode: c.secretPasscode || 'STRIVERS2026',
-    mentors:
-      c.mentors && c.mentors.length > 0
-        ? c.mentors
-        : [
-            {
-              name: 'Alex Morgan',
-              role: 'Ex-Google · SDE-2 @ Blinkit',
-              company: 'Blinkit',
-              avatar: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=200&h=200&q=80',
-            },
-            {
-              name: 'Priya Sharma',
-              role: 'Staff Engineer @ Zomato',
-              company: 'Zomato',
-              avatar: 'https://images.unsplash.com/photo-1580489944761-15a19d654956?auto=format&fit=crop&w=200&h=200&q=80',
-            },
-            {
-              name: 'Rahul Verma',
-              role: 'Engineering Lead @ Porter',
-              company: 'Porter',
-              avatar: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=80',
-            },
-          ],
+    mentors: Array.isArray(c.mentors) ? c.mentors : [],
     activeMeetingLink: c.activeMeetingLink || 'https://meet.google.com/strivers-placement-live',
     meetingCode: c.meetingCode || 'strivers-placement-live',
     meetingPlatform: c.meetingPlatform || 'Google Meet',
@@ -70,6 +48,15 @@ function formatPublicCourse(c) {
       mentorName: s.mentorName || 'Unicorn Mentors',
       mentorRole: s.mentorRole || '',
       agenda: s.agenda || [],
+    })),
+    notesAndPdfs: (c.notesAndPdfs || []).map((m) => ({
+      materialId: m.materialId,
+      title: m.title,
+      description: m.description,
+      fileType: m.fileType,
+      fileSize: m.fileSize,
+      content: m.content || m.htmlContent || '',
+      uploadedAt: m.uploadedAt,
     })),
     materialsCount: (c.notesAndPdfs || []).length,
     whatsappGroupLink: c.whatsappGroupLink || '',
@@ -101,18 +88,10 @@ router.get('/', async (req, res) => {
   res.setHeader('Cache-Control', 'public, max-age=10, s-maxage=60, stale-while-revalidate=120');
   try {
     const catalogMeta = CatalogStore.getConfig();
-    const storeActive = CourseStore.getActive();
-    if (storeActive && storeActive.length > 0) {
-      return res.json({
-        success: true,
-        courses: storeActive.map(formatPublicCourse),
-        catalogMeta,
-      });
-    }
 
     if (mongoose.connection.readyState === 1) {
       try {
-        const dbCourses = await Course.find({ isActive: true }).sort({ orderIndex: 1, price: 1 }).maxTimeMS(1500);
+        const dbCourses = await Course.find({ isActive: true }).sort({ orderIndex: 1, price: 1 }).lean().maxTimeMS(3000);
         if (dbCourses && dbCourses.length > 0) {
           return res.json({
             success: true,
@@ -121,6 +100,15 @@ router.get('/', async (req, res) => {
           });
         }
       } catch (_) {}
+    }
+
+    const storeActive = CourseStore.getActive();
+    if (storeActive && storeActive.length > 0) {
+      return res.json({
+        success: true,
+        courses: storeActive.map(formatPublicCourse),
+        catalogMeta,
+      });
     }
 
     return res.json({
@@ -163,28 +151,31 @@ router.put('/:id', verifyFirebaseToken, verifyAdmin, updateCoursePrice);
 router.get('/:id', async (req, res) => {
   try {
     const queryId = (req.params.id || '').trim();
-    const localC = CourseStore.getById(queryId);
-    if (localC) {
-      return res.json({ success: true, course: formatPublicCourse(localC) });
-    }
 
     if (mongoose.connection.readyState === 1) {
       try {
         const course = await Course.findOne({
           $or: [{ productId: queryId }, { productId: queryId.toLowerCase() }],
           isActive: true,
-        }).maxTimeMS(1500);
+        }).lean().maxTimeMS(3000);
         if (course) {
           return res.json({ success: true, course: formatPublicCourse(course) });
         }
       } catch (_) {}
     }
 
-    const defaultC = CourseStore.getActive()[0] || DEFAULT_COURSES[0];
-    return res.json({ success: true, course: formatPublicCourse(defaultC) });
+    const localC = CourseStore.getById(queryId);
+    if (localC && localC.isActive !== false) {
+      return res.json({ success: true, course: formatPublicCourse(localC) });
+    }
+
+    return res.status(404).json({ success: false, message: `Course "${queryId}" not found.` });
   } catch (err) {
-    const localC = CourseStore.getById(req.params.id) || CourseStore.getActive()[0] || DEFAULT_COURSES[0];
-    return res.json({ success: true, course: formatPublicCourse(localC) });
+    const localC = CourseStore.getById(req.params.id);
+    if (localC && localC.isActive !== false) {
+      return res.json({ success: true, course: formatPublicCourse(localC) });
+    }
+    return res.status(404).json({ success: false, message: `Course "${req.params.id}" not found.` });
   }
 });
 
@@ -206,11 +197,16 @@ router.get('/:id/access', verifyFirebaseToken, async (req, res) => {
         )
       );
 
-    let activeData = CourseStore.getById(courseId);
-    if (!activeData && mongoose.connection.readyState === 1) {
+    let activeData = null;
+    if (mongoose.connection.readyState === 1) {
       try {
-        activeData = await Course.findOne({ productId: courseId }).maxTimeMS(1500);
+        activeData = await Course.findOne({
+          $or: [{ productId: courseId }, { productId: String(courseId).toLowerCase() }],
+        }).lean().maxTimeMS(3000);
       } catch (_) {}
+    }
+    if (!activeData) {
+      activeData = CourseStore.getById(courseId);
     }
     if (!activeData) {
       activeData = DEFAULT_COURSES.find((c) => c.productId === courseId) || DEFAULT_COURSES[0];
@@ -306,11 +302,16 @@ router.get('/:id/materials/:materialId', verifyFirebaseToken, async (req, res) =
       });
     }
 
-    let targetCourse = CourseStore.getById(courseId);
-    if (!targetCourse && mongoose.connection.readyState === 1) {
+    let targetCourse = null;
+    if (mongoose.connection.readyState === 1) {
       try {
-        targetCourse = await Course.findOne({ productId: courseId }).maxTimeMS(1500);
+        targetCourse = await Course.findOne({
+          $or: [{ productId: courseId }, { productId: String(courseId).toLowerCase() }],
+        }).lean().maxTimeMS(3000);
       } catch (_) {}
+    }
+    if (!targetCourse) {
+      targetCourse = CourseStore.getById(courseId);
     }
     if (!targetCourse) {
       targetCourse = DEFAULT_COURSES.find((c) => c.productId === courseId);

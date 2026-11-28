@@ -1,0 +1,4 @@
+$kind: collection
+name: Tickets
+description: 'Support ticket management endpoints.'
+order: 7000

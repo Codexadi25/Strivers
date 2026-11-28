@@ -1,0 +1,5 @@
+$kind: http-request
+name: List All Active Courses
+method: GET
+url: '{{base_url}}/api/courses'
+order: 1000

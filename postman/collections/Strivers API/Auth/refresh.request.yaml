@@ -1,0 +1,10 @@
+$kind: http-request
+name: Refresh Session Token
+method: POST
+url: '{{base_url}}/api/auth/refresh'
+order: 8000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'

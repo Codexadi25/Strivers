@@ -1,0 +1,4 @@
+$kind: collection
+name: Integration
+description: 'Integration configuration and data sync endpoints via /api/v2/integration.'
+order: 12000

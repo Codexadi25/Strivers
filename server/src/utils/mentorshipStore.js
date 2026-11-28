@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const { loadJsonFile, saveJsonFile } = require('./jsonStore');
 
 const MENTORSHIP_FILE = 'mentorship.json';
@@ -84,6 +85,22 @@ const DEFAULT_MENTORSHIP = {
 
 let mentorshipCache = loadJsonFile(MENTORSHIP_FILE, () => DEFAULT_MENTORSHIP);
 
+async function syncMentorshipToMongo(data) {
+  if (mongoose.connection.readyState !== 1) return;
+  try {
+    const Mentorship = require('../models/Mentorship');
+    const updateDoc = { ...data };
+    delete updateDoc._id;
+    await Mentorship.findOneAndUpdate(
+      { key: 'default_mentorship' },
+      { $set: updateDoc },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    ).maxTimeMS(3500);
+  } catch (err) {
+    console.warn('[MentorshipStore] Notice syncing to MongoDB:', err.message);
+  }
+}
+
 const MentorshipStore = {
   getMentorship() {
     if (!mentorshipCache || !mentorshipCache.nextSession) {
@@ -93,13 +110,34 @@ const MentorshipStore = {
     return mentorshipCache;
   },
 
-  updateMentorship(updates = {}) {
+  async getMentorshipAsync() {
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const Mentorship = require('../models/Mentorship');
+        let doc = await Mentorship.findOne({ key: 'default_mentorship' }).lean().maxTimeMS(3500);
+        if (!doc) {
+          await syncMentorshipToMongo(this.getMentorship());
+          doc = await Mentorship.findOne({ key: 'default_mentorship' }).lean().maxTimeMS(3500);
+        }
+        if (doc) {
+          mentorshipCache = { ...mentorshipCache, ...doc };
+          return mentorshipCache;
+        }
+      } catch (err) {
+        console.warn('[MentorshipStore] Notice fetching mentorship from MongoDB:', err.message);
+      }
+    }
+    return this.getMentorship();
+  },
+
+  async updateMentorship(updates = {}) {
     mentorshipCache = {
       ...mentorshipCache,
       ...updates,
       updatedAt: new Date().toISOString(),
     };
     saveJsonFile(MENTORSHIP_FILE, mentorshipCache);
+    await syncMentorshipToMongo(mentorshipCache);
     return mentorshipCache;
   },
 };

@@ -1,0 +1,4 @@
+$kind: collection
+name: Notes
+description: 'Notes management endpoints for users and admins.'
+order: 6000

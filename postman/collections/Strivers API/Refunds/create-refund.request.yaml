@@ -1,0 +1,22 @@
+$kind: http-request
+name: Create Refund
+method: POST
+url: '{{base_url}}/api/refunds'
+order: 3000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "orderId": "order_xxx",
+      "type": "razorpay",
+      "reason": "Customer request",
+      "amount": 2100
+    }

@@ -7,8 +7,9 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Sidebar from './components/Sidebar';
 import HeaderTopBar from './components/HeaderTopBar';
 import LoginPage from './pages/LoginPage';
-import PricingPage from './pages/PricingPage';
-import MasterclassesPage from './pages/MasterclassesPage';
+import CoursesPage from './pages/CoursesPage';
+import MentorshipPage from './pages/MentorshipPage';
+import NotesPage from './pages/NotesPage';
 import TelemetryPage from './pages/TelemetryPage';
 import OrdersPage from './pages/OrdersPage';
 import LifelinePage from './pages/LifelinePage';
@@ -110,10 +111,14 @@ function AppContent() {
 
   const renderActiveView = () => {
     switch (activeTab) {
+      case 'courses':
       case 'pricing':
-        return <PricingPage key={refreshKey} />;
       case 'masterclasses':
-        return <MasterclassesPage key={refreshKey} />;
+        return <CoursesPage key={refreshKey} />;
+      case 'mentorship':
+        return <MentorshipPage key={refreshKey} />;
+      case 'notes':
+        return <NotesPage key={refreshKey} />;
       case 'telemetry':
         return <TelemetryPage key={refreshKey} onTabChange={handleTabChange} />;
       case 'orders':
@@ -133,7 +138,7 @@ function AppContent() {
       case 'aditya-integration':
         return <AdityaIntegrationPage key={refreshKey} />;
       default:
-        return <PricingPage key={refreshKey} />;
+        return <CoursesPage key={refreshKey} />;
     }
   };
 

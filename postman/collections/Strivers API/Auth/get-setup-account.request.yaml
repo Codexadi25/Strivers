@@ -1,0 +1,5 @@
+$kind: http-request
+name: Get Account Setup Info
+method: GET
+url: '{{base_url}}/api/auth/setup-account'
+order: 4000

@@ -1,0 +1,22 @@
+$kind: http-request
+name: Admin Update Note
+method: PUT
+url: '{{base_url}}/api/notes/admin/:noteId'
+order: 6000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+headers:
+  - key: Content-Type
+    value: application/json
+pathVariables:
+  - key: noteId
+    value: note_001
+body:
+  type: json
+  content: |-
+    {
+      "title": "Updated Title"
+    }

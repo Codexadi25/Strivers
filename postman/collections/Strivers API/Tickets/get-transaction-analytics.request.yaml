@@ -1,0 +1,10 @@
+$kind: http-request
+name: Get Transaction Analytics
+method: GET
+url: '{{base_url}}/api/tickets/analytics/transactions'
+order: 4000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'

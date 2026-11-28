@@ -51,21 +51,43 @@ async function syncToMongo(course) {
   if (mongoose.connection.readyState !== 1) return;
   try {
     const Course = require('../models/Course');
+    const updateDoc = { ...course };
+    delete updateDoc._id; // Never let Mongoose crash on immutable _id overwrite
     const query = {
       $or: [
         { productId: course.productId },
         { productId: (course.productId || '').toLowerCase() },
       ],
     };
-    await Course.findOneAndUpdate(query, course, { upsert: true, new: true, setDefaultsOnInsert: true }).maxTimeMS(2500);
-  } catch (_) {
-    // Non-fatal: local JSON persistence is guaranteed
+    await Course.findOneAndUpdate(
+      query,
+      { $set: updateDoc },
+      { upsert: true, new: true, setDefaultsOnInsert: true }
+    ).maxTimeMS(4000);
+  } catch (err) {
+    console.warn('[CourseStore] Notice syncing to MongoDB:', err.message);
   }
 }
 
 const CourseStore = {
   getAll() {
     return [...coursesCache];
+  },
+
+  async getAllAsync() {
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const Course = require('../models/Course');
+        const docs = await Course.find({}).lean().maxTimeMS(3500);
+        if (docs && docs.length > 0) {
+          coursesCache = docs;
+          return docs;
+        }
+      } catch (err) {
+        console.warn('[CourseStore] Notice fetching all courses from MongoDB:', err.message);
+      }
+    }
+    return this.getAll();
   },
 
   getActive() {
@@ -84,7 +106,33 @@ const CourseStore = {
     );
   },
 
-  update(id, updates = {}) {
+  async getByIdAsync(id) {
+    if (!id) return null;
+    const clean = String(id).trim().toLowerCase();
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const Course = require('../models/Course');
+        const doc = await Course.findOne({
+          $or: [
+            { productId: clean },
+            { productId: clean.toUpperCase() },
+            { productId: id },
+          ],
+        }).lean().maxTimeMS(3500);
+        if (doc) {
+          const idx = coursesCache.findIndex((c) => c.productId === doc.productId);
+          if (idx >= 0) coursesCache[idx] = { ...coursesCache[idx], ...doc };
+          else coursesCache.push(doc);
+          return doc;
+        }
+      } catch (err) {
+        console.warn('[CourseStore] Notice fetching course by ID from MongoDB:', err.message);
+      }
+    }
+    return this.getById(id);
+  },
+
+  async update(id, updates = {}) {
     const clean = String(id || '').trim().toLowerCase();
     let idx = coursesCache.findIndex(
       (c) =>
@@ -136,6 +184,7 @@ const CourseStore = {
         ? updates.curriculum
         : (course.curriculum || []),
       sessionDate: updates.sessionDate !== undefined ? String(updates.sessionDate).trim() : course.sessionDate,
+      targetCountdown: updates.targetCountdown !== undefined ? updates.targetCountdown : course.targetCountdown,
       activeMeetingLink:
         updates.activeMeetingLink !== undefined
           ? String(updates.activeMeetingLink).trim()
@@ -177,15 +226,44 @@ const CourseStore = {
 
     coursesCache[idx] = updated;
     saveToFile();
-    syncToMongo(updated);
+    await syncToMongo(updated);
 
     return updated;
   },
 
-  updateSlot(courseId, slotId, slotUpdates = {}) {
+  async addSlot(courseId, slotData) {
+    const cleanCourseId = String(courseId || '').trim().toLowerCase();
+    const course = (await this.getByIdAsync(cleanCourseId)) || this.getById(cleanCourseId);
+    if (!course) return null;
+
+    const existingSlots = Array.isArray(course.timingSlots) ? [...course.timingSlots] : [];
+    const newSlot = {
+      slotId: slotData.slotId || `slot_${Date.now()}`,
+      title: slotData.title || slotData.dateTime || 'Upcoming Live Session',
+      date: slotData.date || slotData.dateTime || 'Upcoming Sunday',
+      dateTime:
+        slotData.dateTime ||
+        `${slotData.date || 'Upcoming Sunday'} · ${slotData.startTime || '11:00 AM'} - ${slotData.endTime || '01:00 PM'} ${slotData.timezone || 'IST'}`,
+      startTime: slotData.startTime || '11:00 AM',
+      endTime: slotData.endTime || '01:00 PM',
+      timezone: slotData.timezone || 'IST',
+      mentorName: slotData.mentorName || 'Unicorn Mentors',
+      mentorRole: slotData.mentorRole || '',
+      agenda: Array.isArray(slotData.agenda) ? slotData.agenda : [],
+      capacity: Number(slotData.capacity) || 150,
+      active: slotData.isActive !== false && slotData.active !== false,
+      isActive: slotData.isActive !== false && slotData.active !== false,
+      addedAt: new Date().toISOString(),
+    };
+
+    const updatedCourse = await this.update(cleanCourseId, { timingSlots: [...existingSlots, newSlot] });
+    return { course: updatedCourse, slot: newSlot };
+  },
+
+  async updateSlot(courseId, slotId, slotUpdates = {}) {
     const cleanCourseId = String(courseId || '').trim().toLowerCase();
     const cleanSlotId = String(slotId || '').trim();
-    const course = this.getById(cleanCourseId);
+    const course = (await this.getByIdAsync(cleanCourseId)) || this.getById(cleanCourseId);
     if (!course) return null;
 
     const slots = Array.isArray(course.timingSlots) ? [...course.timingSlots] : [];
@@ -213,14 +291,73 @@ const CourseStore = {
     };
 
     slots[idx] = updatedSlot;
-    const updatedCourse = this.update(cleanCourseId, { timingSlots: slots });
+    const updatedCourse = await this.update(cleanCourseId, { timingSlots: slots });
     return { course: updatedCourse, slot: updatedSlot };
   },
 
-  updateMaterial(courseId, materialId, materialUpdates = {}) {
+  async deleteSlot(courseId, slotId) {
+    const cleanCourseId = String(courseId || '').trim().toLowerCase();
+    const cleanSlotId = String(slotId || '').trim();
+    const course = (await this.getByIdAsync(cleanCourseId)) || this.getById(cleanCourseId);
+    if (!course) return null;
+
+    const slots = Array.isArray(course.timingSlots) ? course.timingSlots.filter((s) => String(s.slotId) !== cleanSlotId) : [];
+    const updatedCourse = await this.update(cleanCourseId, { timingSlots: slots });
+    return updatedCourse;
+  },
+
+  async addMaterial(courseId, materialData) {
+    const cleanCourseId = String(courseId || '').trim().toLowerCase();
+    const course = (await this.getByIdAsync(cleanCourseId)) || this.getById(cleanCourseId);
+    if (!course) return null;
+
+    const existingMaterials = Array.isArray(course.notesAndPdfs) ? [...course.notesAndPdfs] : [];
+    const fileType = (materialData.fileType || 'notes').toLowerCase();
+    const mimeType =
+      materialData.mimeType ||
+      (fileType === 'pdf'
+        ? 'application/pdf'
+        : fileType === 'html'
+        ? 'text/html'
+        : 'text/markdown');
+
+    let fileData = materialData.fileData;
+    if (!fileData && materialData.htmlContent) {
+      try {
+        fileData = Buffer.from(materialData.htmlContent, 'utf-8').toString('base64');
+      } catch (_) {}
+    } else if (!fileData && materialData.content && fileType !== 'pdf') {
+      try {
+        fileData = Buffer.from(materialData.content, 'utf-8').toString('base64');
+      } catch (_) {}
+    }
+    if (!fileData) {
+      fileData = Buffer.from(`# ${materialData.title || 'Study Material'}\n\nDRM Protected Material.`, 'utf-8').toString('base64');
+    }
+
+    const newDoc = {
+      materialId: materialData.materialId || `mat_${Date.now()}`,
+      title: materialData.title || 'Study Material & Notes',
+      description:
+        materialData.description || (fileType === 'html' ? 'Rich HTML Study Guide' : 'DRM Protected Study Resource'),
+      fileType,
+      mimeType,
+      fileData,
+      fileSize: fileData.length,
+      drmLevel: materialData.drmLevel || 'DRM_ENFORCED',
+      viewOnly: true,
+      addedAt: new Date().toISOString(),
+      uploadedAt: new Date().toISOString(),
+    };
+
+    const updatedCourse = await this.update(cleanCourseId, { notesAndPdfs: [...existingMaterials, newDoc] });
+    return { course: updatedCourse, material: newDoc };
+  },
+
+  async updateMaterial(courseId, materialId, materialUpdates = {}) {
     const cleanCourseId = String(courseId || '').trim().toLowerCase();
     const cleanMatId = String(materialId || '').trim();
-    const course = this.getById(cleanCourseId);
+    const course = (await this.getByIdAsync(cleanCourseId)) || this.getById(cleanCourseId);
     if (!course) return null;
 
     const materials = Array.isArray(course.notesAndPdfs) ? [...course.notesAndPdfs] : [];
@@ -266,13 +403,26 @@ const CourseStore = {
     };
 
     materials[idx] = updatedMaterial;
-    const updatedCourse = this.update(cleanCourseId, { notesAndPdfs: materials });
+    const updatedCourse = await this.update(cleanCourseId, { notesAndPdfs: materials });
     return { course: updatedCourse, material: updatedMaterial };
   },
 
-  create(data = {}) {
+  async deleteMaterial(courseId, materialId) {
+    const cleanCourseId = String(courseId || '').trim().toLowerCase();
+    const cleanMatId = String(materialId || '').trim();
+    const course = (await this.getByIdAsync(cleanCourseId)) || this.getById(cleanCourseId);
+    if (!course) return null;
+
+    const materials = Array.isArray(course.notesAndPdfs)
+      ? course.notesAndPdfs.filter((m) => String(m.materialId) !== cleanMatId)
+      : [];
+    const updatedCourse = await this.update(cleanCourseId, { notesAndPdfs: materials });
+    return updatedCourse;
+  },
+
+  async create(data = {}) {
     const productId = String(data.productId || data.courseId || `course_${Date.now()}`).trim().toLowerCase();
-    const existing = this.getById(productId);
+    const existing = await this.getByIdAsync(productId);
     if (existing) {
       return this.update(productId, data);
     }
@@ -308,11 +458,11 @@ const CourseStore = {
 
     coursesCache.push(newCourse);
     saveToFile();
-    syncToMongo(newCourse);
+    await syncToMongo(newCourse);
     return newCourse;
   },
 
-  delete(id) {
+  async delete(id) {
     const clean = String(id || '').trim().toLowerCase();
     const idx = coursesCache.findIndex(
       (c) =>
@@ -322,7 +472,7 @@ const CourseStore = {
     if (idx !== -1) {
       coursesCache[idx].isActive = false;
       saveToFile();
-      syncToMongo(coursesCache[idx]);
+      await syncToMongo(coursesCache[idx]);
       return true;
     }
     return false;
@@ -376,4 +526,3 @@ const CourseStore = {
 };
 
 module.exports = CourseStore;
-

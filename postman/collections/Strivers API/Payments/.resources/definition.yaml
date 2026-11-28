@@ -1,0 +1,4 @@
+$kind: collection
+name: Payments
+description: 'Payment processing endpoints using Razorpay.'
+order: 3000

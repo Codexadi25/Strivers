@@ -1,0 +1,8 @@
+$kind: http-request
+name: Get Course by ID
+method: GET
+url: '{{base_url}}/api/courses/:id'
+order: 4000
+pathVariables:
+  - key: id
+    value: course_001

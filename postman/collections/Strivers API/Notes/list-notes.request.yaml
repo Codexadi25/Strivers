@@ -1,0 +1,5 @@
+$kind: http-request
+name: List All Notes
+method: GET
+url: '{{base_url}}/api/notes'
+order: 1000

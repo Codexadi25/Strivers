@@ -1,0 +1,20 @@
+$kind: http-request
+name: Log Security Breach Attempt
+method: POST
+url: '{{base_url}}/api/secure/log-breach'
+order: 2000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "attemptedResource": "/api/secure/data",
+      "details": "Unauthorized access attempt"
+    }

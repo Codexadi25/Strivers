@@ -1,0 +1,10 @@
+$kind: http-request
+name: Admin List All Tickets
+method: GET
+url: '{{base_url}}/api/tickets/admin/list'
+order: 6000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'

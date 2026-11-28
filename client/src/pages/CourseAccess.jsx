@@ -2,6 +2,7 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
+import Skeleton from '@mui/material/Skeleton';
 import Dialog from '@mui/material/Dialog';
 import DialogTitle from '@mui/material/DialogTitle';
 import DialogContent from '@mui/material/DialogContent';
@@ -256,9 +257,12 @@ export default function CourseAccess() {
 
       <main className="product-access-main">
         {loading ? (
-          <div className="product-access-loading">
-            <CircularProgress size={32} />
-            <p>Loading classroom workspace...</p>
+          <div className="product-access-skeleton-wrap" style={{ maxWidth: 1100, margin: '0 auto', padding: '24px 16px' }}>
+            <Skeleton variant="rounded" width="100%" height={180} sx={{ borderRadius: 3, mb: 3 }} />
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: 24 }}>
+              <Skeleton variant="rounded" height={280} sx={{ borderRadius: 3 }} />
+              <Skeleton variant="rounded" height={280} sx={{ borderRadius: 3 }} />
+            </div>
           </div>
         ) : !isEnrolled ? (
           <div className="product-access-paywall-card">

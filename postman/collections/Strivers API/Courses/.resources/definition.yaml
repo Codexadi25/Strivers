@@ -1,0 +1,4 @@
+$kind: collection
+name: Courses
+description: 'Course and masterclass management endpoints.'
+order: 2000

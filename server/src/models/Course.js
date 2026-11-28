@@ -9,16 +9,20 @@ const timingSlotSchema = new mongoose.Schema(
     },
     title: {
       type: String,
-      required: true,
+      default: 'Live Cohort Session',
       trim: true,
     },
     date: {
       type: String,
-      required: true,
+      default: 'Upcoming Sunday',
+    },
+    dateTime: {
+      type: String,
+      default: '',
     },
     startTime: {
       type: String,
-      required: true,
+      default: '11:00 AM',
     },
     endTime: {
       type: String,
@@ -30,24 +34,30 @@ const timingSlotSchema = new mongoose.Schema(
     },
     mentorName: {
       type: String,
-      default: '',
+      default: 'Unicorn Mentors',
     },
     mentorRole: {
       type: String,
       default: '',
     },
-    agenda: [
-      {
-        time: { type: String, default: '' },
-        topic: { type: String, default: '' },
-      },
-    ],
+    capacity: {
+      type: Number,
+      default: 150,
+    },
+    agenda: {
+      type: mongoose.Schema.Types.Mixed,
+      default: [],
+    },
     isActive: {
       type: Boolean,
       default: true,
     },
+    active: {
+      type: Boolean,
+      default: true,
+    },
   },
-  { _id: false }
+  { _id: false, strict: false }
 );
 
 // Sub-schema for Notes & PDFs stored directly in MongoDB (Strict View-Only DRM)
@@ -59,7 +69,7 @@ const studyMaterialSchema = new mongoose.Schema(
     },
     title: {
       type: String,
-      required: true,
+      default: 'Study Material & Notes',
       trim: true,
     },
     description: {
@@ -68,20 +78,31 @@ const studyMaterialSchema = new mongoose.Schema(
     },
     fileType: {
       type: String,
-      enum: ['pdf', 'notes', 'cheatsheet', 'document', 'html'],
       default: 'notes',
     },
     mimeType: {
       type: String,
-      default: 'application/pdf',
+      default: 'text/html',
     },
     fileData: {
       type: String,
-      required: true,
+      default: '',
+    },
+    content: {
+      type: String,
+      default: '',
+    },
+    htmlContent: {
+      type: String,
+      default: '',
     },
     fileSize: {
       type: Number,
       default: 0,
+    },
+    drmLevel: {
+      type: String,
+      default: 'DRM_ENFORCED',
     },
     viewOnly: {
       type: Boolean,
@@ -92,7 +113,7 @@ const studyMaterialSchema = new mongoose.Schema(
       default: Date.now,
     },
   },
-  { _id: false }
+  { _id: false, strict: false }
 );
 
 const courseSchema = new mongoose.Schema(

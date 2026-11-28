@@ -1,0 +1,10 @@
+$kind: http-request
+name: List All Refunds
+method: GET
+url: '{{base_url}}/api/refunds'
+order: 2000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'

@@ -1,0 +1,16 @@
+$kind: http-request
+name: Update Practice Progress
+method: POST
+url: '{{base_url}}/api/practice/progress'
+order: 5000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "sheetId": "sheet_001",
+      "problemId": "prob_001",
+      "status": "solved"
+    }

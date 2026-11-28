@@ -1,0 +1,151 @@
+/* NotesPage.css */
+
+.notes-page-root {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.notes-page-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  background: #FFFFFF;
+  padding: 20px 24px;
+  border-radius: 14px;
+  border: 1px solid #E2E8F0;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+}
+
+.notes-page-title {
+  margin: 0;
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #0F172A;
+}
+
+.notes-page-subtitle {
+  margin: 0;
+  font-size: 0.88rem;
+  color: #64748B;
+}
+
+.notes-filter-bar {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  background: #FFFFFF;
+  padding: 14px 20px;
+  border-radius: 12px;
+  border: 1px solid #E2E8F0;
+  flex-wrap: wrap;
+}
+
+.category-chips-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  flex: 1;
+}
+
+.cat-pill-btn {
+  padding: 6px 14px;
+  border-radius: 99px;
+  border: 1px solid #E2E8F0;
+  background: #F8FAFC;
+  color: #475569;
+  font-size: 0.78rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease-in-out;
+}
+
+.cat-pill-btn:hover {
+  background: #F1F5F9;
+  border-color: #CBD5E1;
+}
+
+.cat-pill-btn.active {
+  background: #2563EB;
+  border-color: #2563EB;
+  color: #FFFFFF;
+}
+
+/* CLIENT MATCHING NOTES GRID (Matches Image 3) */
+.client-matching-notes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 18px;
+}
+
+.client-note-card {
+  background: #FFFFFF;
+  border: 1px solid #E2E8F0;
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  transition: all 0.15s ease-in-out;
+}
+
+.client-note-card:hover {
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.06);
+  border-color: #CBD5E1;
+}
+
+.client-note-cat-tag {
+  font-size: 0.74rem;
+  font-weight: 800;
+  letter-spacing: 0.5px;
+}
+
+.client-note-badge {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 2px 8px;
+  border-radius: 99px;
+}
+
+.client-note-badge.free {
+  background: #DCFCE7;
+  color: #16A34A;
+}
+
+.client-note-badge.paid {
+  background: #EDE9FE;
+  color: #7C3AED;
+}
+
+.client-note-title {
+  margin: 0 0 8px;
+  font-size: 1.05rem;
+  font-weight: 800;
+  color: #0F172A;
+  line-height: 1.4;
+}
+
+.client-note-desc {
+  margin: 0 0 16px;
+  font-size: 0.84rem;
+  color: #64748B;
+  line-height: 1.5;
+  flex: 1;
+}
+
+.client-note-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-top: 1px solid #F1F5F9;
+  padding-top: 12px;
+}
+
+.client-note-format {
+  font-size: 0.76rem;
+  color: #64748B;
+}

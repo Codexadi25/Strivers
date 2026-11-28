@@ -1,0 +1,8 @@
+$kind: http-request
+name: Get Note Content
+method: GET
+url: '{{base_url}}/api/notes/:noteId/content'
+order: 2000
+pathVariables:
+  - key: noteId
+    value: note_001

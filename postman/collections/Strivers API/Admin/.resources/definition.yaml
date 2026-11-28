@@ -1,0 +1,4 @@
+$kind: collection
+name: Admin
+description: 'Admin management endpoints for users, courses, payments, and more.'
+order: 10000

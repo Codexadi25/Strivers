@@ -1,0 +1,15 @@
+$kind: http-request
+name: Complete Account Setup
+method: POST
+url: '{{base_url}}/api/auth/setup-account'
+order: 5000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "user@example.com",
+      "password": "newpassword"
+    }

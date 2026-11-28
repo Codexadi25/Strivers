@@ -1,0 +1,13 @@
+$kind: http-request
+name: Check User Access to Course
+method: GET
+url: '{{base_url}}/api/courses/:id/access'
+order: 5000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+pathVariables:
+  - key: id
+    value: course_001

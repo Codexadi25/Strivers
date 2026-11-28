@@ -26,7 +26,7 @@ exports.getNotes = async (req, res, next) => {
       isAdmin = userAccess?.role === 'admin' || req.user.role === 'admin';
     }
 
-    const notes = NoteStore.getAll(isAdmin, userAccess);
+    const notes = await NoteStore.getAllAsync(isAdmin, userAccess);
     return res.json({
       success: true,
       count: notes.length,
@@ -43,7 +43,7 @@ exports.getNotes = async (req, res, next) => {
 exports.getNoteContent = async (req, res, next) => {
   try {
     const { noteId } = req.params;
-    const note = NoteStore.getById(noteId, true);
+    const note = await NoteStore.getByIdAsync(noteId, true);
     if (!note) {
       return res.status(404).json({ success: false, message: 'Note not found.' });
     }

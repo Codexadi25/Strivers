@@ -1,0 +1,21 @@
+$kind: http-request
+name: Verify Payment
+method: POST
+url: '{{base_url}}/api/payments/verify-payment'
+order: 2000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "razorpay_order_id": "order_xxx",
+      "razorpay_payment_id": "pay_xxx",
+      "razorpay_signature": "sig_xxx"
+    }

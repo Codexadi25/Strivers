@@ -1,0 +1,20 @@
+$kind: http-request
+name: Update Catalog Metadata
+method: PUT
+url: '{{base_url}}/api/courses/catalog/meta'
+order: 3000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "bannerText": "New Banner",
+      "isActive": true
+    }

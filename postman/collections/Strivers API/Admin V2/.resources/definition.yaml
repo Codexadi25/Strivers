@@ -1,0 +1,4 @@
+$kind: collection
+name: Admin V2
+description: 'V2 Admin access endpoints via /api/v2/adminaccess.'
+order: 11000

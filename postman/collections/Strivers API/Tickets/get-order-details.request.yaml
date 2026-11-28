@@ -1,0 +1,13 @@
+$kind: http-request
+name: Get Order Transaction Details
+method: GET
+url: '{{base_url}}/api/tickets/orders/:orderId/details'
+order: 5000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+pathVariables:
+  - key: orderId
+    value: order_001

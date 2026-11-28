@@ -9,7 +9,7 @@ import Accordion from '@mui/material/Accordion';
 import AccordionSummary from '@mui/material/AccordionSummary';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import Avatar from '@mui/material/Avatar';
-import CircularProgress from '@mui/material/CircularProgress';
+import Skeleton from '@mui/material/Skeleton';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import ScheduleOutlinedIcon from '@mui/icons-material/ScheduleOutlined';
@@ -24,32 +24,41 @@ import { getAuthUser, getAuthToken, syncAuthUser } from '../utils/authStorage';
 import Header from '../components/common/Header';
 import Footer from '../components/common/Footer';
 import CheckoutModal from '../components/checkout/CheckoutModal';
-import { BASELINE_COURSES } from '../config/courseDefaults';
-import { PLANS, nextSessionLabel } from '../config/strivers';
+import { nextSessionLabel } from '../config/strivers';
 import './CourseDetail.css';
 
 function normalizeCourse(raw, id) {
-  const baseline =
-    BASELINE_COURSES.find((c) => c.productId === id) || BASELINE_COURSES[0];
-  const merged = { ...baseline, ...(raw || {}) };
-  if (!merged.imageUrl && baseline.imageUrl) merged.imageUrl = baseline.imageUrl;
-  if (!merged.whatYouWillLearn || merged.whatYouWillLearn.length === 0) {
-    merged.whatYouWillLearn =
-      merged.features && merged.features.length > 0
-        ? merged.features
-        : baseline.whatYouWillLearn || [];
-  }
-  if (!merged.curriculum || merged.curriculum.length === 0) {
-    merged.curriculum =
-      baseline.curriculum && baseline.productId === merged.productId
-        ? baseline.curriculum
-        : (merged.features || []).map((feat, idx) => ({
-            moduleTitle: `Module ${idx + 1}: ${feat.slice(0, 48)}`,
-            duration: 'Self-paced',
-            lessons: [feat],
-          }));
-  }
-  return merged;
+  if (!raw) return null;
+  return {
+    productId: raw.productId || id,
+    title: raw.title || '',
+    description: raw.description || '',
+    price: typeof raw.price === 'number' ? raw.price : 74,
+    originalPrice: raw.originalPrice || null,
+    badge: raw.badge || '',
+    imageUrl: raw.imageUrl || '',
+    duration: raw.duration || '',
+    level: raw.level || '',
+    sessionDate: raw.sessionDate || '',
+    category: raw.category || 'masterclass',
+    isMasterclass: Boolean(raw.isMasterclass || raw.category === 'masterclass'),
+    whatYouWillLearn:
+      Array.isArray(raw.whatYouWillLearn) && raw.whatYouWillLearn.length > 0
+        ? raw.whatYouWillLearn
+        : Array.isArray(raw.features)
+        ? raw.features
+        : [],
+    curriculum: Array.isArray(raw.curriculum) ? raw.curriculum : [],
+    mentors: Array.isArray(raw.mentors) ? raw.mentors : [],
+    timingSlots: Array.isArray(raw.timingSlots) ? raw.timingSlots : [],
+    notesAndPdfs: Array.isArray(raw.notesAndPdfs) ? raw.notesAndPdfs : [],
+    activeMeetingLink: raw.activeMeetingLink || '',
+    meetingCode: raw.meetingCode || '',
+    meetingPlatform: raw.meetingPlatform || 'Google Meet',
+    sessionStatus: raw.sessionStatus || 'upcoming',
+    targetCountdown: raw.targetCountdown || null,
+    whatsappGroupLink: raw.whatsappGroupLink || '',
+  };
 }
 
 export default function CourseDetail() {
@@ -57,7 +66,7 @@ export default function CourseDetail() {
   const navigate = useNavigate();
   const courseId = id || 'masterclass';
 
-  const [course, setCourse] = useState(() => normalizeCourse(null, courseId));
+  const [course, setCourse] = useState(null);
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState(() => getAuthUser());
   const [checkout, setCheckout] = useState(null);
@@ -95,24 +104,27 @@ export default function CourseDetail() {
       .then((res) => {
         if (res.data?.course) {
           setCourse(normalizeCourse(res.data.course, courseId));
+        } else {
+          setCourse(null);
         }
       })
       .catch(() => {
-        setCourse(normalizeCourse(null, courseId));
+        setCourse(null);
       })
       .finally(() => setLoading(false));
   }, [courseId]);
 
   const owned = useMemo(() => {
-    if (!user) return false;
+    if (!user || !course) return false;
     if (user.role === 'admin' || user.isAdmin) return true;
     const cid = String(course.productId || courseId).toLowerCase();
     return Boolean(
       user.enrolledCourses?.some((c) => String(c.courseId).toLowerCase() === cid)
     );
-  }, [user, course.productId, courseId]);
+  }, [user, course, courseId]);
 
   const handleEnrollClick = () => {
+    if (!course) return;
     const targetId = course.productId || courseId;
     if (!user) {
       navigate(`/register?plan=${encodeURIComponent(targetId)}`);
@@ -127,14 +139,15 @@ export default function CourseDetail() {
         id: targetId,
         title: course.title,
         blurb: course.description,
-        points: course.features || [],
+        points: course.whatYouWillLearn || [],
       },
       price: course.price,
     });
   };
 
-  const renderEnrollButton = (testId, fullWidthMobile = false) =>
-    owned ? (
+  const renderEnrollButton = (testId, fullWidthMobile = false) => {
+    if (!course) return null;
+    return owned ? (
       <Button
         variant="contained"
         data-testid={testId}
@@ -158,15 +171,16 @@ export default function CourseDetail() {
         Enroll Now for ₹{course.price}
       </Button>
     );
+  };
 
   const sessionText =
-    course.sessionDate ||
-    (course.category === 'masterclass' || course.isMasterclass ? fallbackSession : 'Flexible Schedule');
+    course?.sessionDate ||
+    (course?.category === 'masterclass' || course?.isMasterclass ? fallbackSession : 'Flexible Schedule');
 
-  const outcomes = course.whatYouWillLearn || course.features || PLANS[courseId]?.points || [];
-  const curriculumModules = course.curriculum || [];
+  const outcomes = course?.whatYouWillLearn || [];
+  const curriculumModules = course?.curriculum || [];
   const discountPercent =
-    course.originalPrice && course.originalPrice > course.price
+    course?.originalPrice && course.originalPrice > course.price
       ? Math.round(((course.originalPrice - course.price) / course.originalPrice) * 100)
       : null;
 
@@ -176,10 +190,68 @@ export default function CourseDetail() {
 
       <main className="course-detail-main">
         {loading ? (
-          <div className="course-detail-loading">
-            <CircularProgress size={32} />
-            <Typography variant="body2">Loading program curriculum...</Typography>
+          <div className="course-detail-skeleton-wrap">
+            <section className="course-detail-hero-band">
+              <Container maxWidth="lg">
+                <Skeleton variant="text" width={110} height={32} sx={{ mb: 2 }} />
+                <div className="course-detail-hero-grid">
+                  <div>
+                    <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
+                      <Skeleton variant="rounded" width={90} height={26} />
+                      <Skeleton variant="rounded" width={130} height={26} />
+                    </div>
+                    <Skeleton variant="text" width="85%" height={56} sx={{ mb: 1 }} />
+                    <Skeleton variant="text" width="95%" height={24} />
+                    <Skeleton variant="text" width="70%" height={24} sx={{ mb: 2 }} />
+                    <Skeleton variant="rounded" width={220} height={30} sx={{ mb: 3 }} />
+                    <div style={{ display: 'flex', gap: 16, alignItems: 'center' }}>
+                      <Skeleton variant="text" width={80} height={48} />
+                      <Skeleton variant="rounded" width={180} height={44} />
+                    </div>
+                  </div>
+                  <div>
+                    <Skeleton variant="rounded" width="100%" height={260} sx={{ borderRadius: 3 }} />
+                  </div>
+                </div>
+              </Container>
+            </section>
+            <Container maxWidth="lg" className="course-detail-body" sx={{ mt: 4 }}>
+              <Skeleton variant="text" width={240} height={36} sx={{ mb: 1 }} />
+              <Skeleton variant="text" width={380} height={20} sx={{ mb: 3 }} />
+              <div className="course-detail-outcomes-grid">
+                {[1, 2, 3, 4, 5, 6].map((i) => (
+                  <Skeleton key={i} variant="rounded" height={80} sx={{ borderRadius: 2 }} />
+                ))}
+              </div>
+              <Skeleton variant="text" width={280} height={36} sx={{ mt: 5, mb: 1 }} />
+              <Skeleton variant="text" width={420} height={20} sx={{ mb: 3 }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {[1, 2, 3].map((i) => (
+                  <Skeleton key={i} variant="rounded" height={60} sx={{ borderRadius: 2 }} />
+                ))}
+              </div>
+            </Container>
           </div>
+        ) : !course ? (
+          <Container maxWidth="sm" sx={{ py: 10, textAlign: 'center' }}>
+            <Paper elevation={0} sx={{ p: 4, borderRadius: 4, border: '1px solid #E2E8F0', bgcolor: '#F8FAFC' }}>
+              <SchoolOutlinedIcon sx={{ fontSize: 56, color: '#94A3B8', mb: 2 }} />
+              <Typography variant="h5" sx={{ fontWeight: 800, color: '#0F172A', mb: 1 }}>
+                Course Details Unavailable
+              </Typography>
+              <Typography variant="body2" sx={{ color: '#64748B', mb: 3, lineHeight: 1.6 }}>
+                The requested program could not be loaded from the live server. Please check your connection or browse our available catalog.
+              </Typography>
+              <Button
+                variant="contained"
+                onClick={() => navigate('/courses')}
+                startIcon={<ArrowBackIcon />}
+                sx={{ borderRadius: 2, fontWeight: 700 }}
+              >
+                Browse All Courses
+              </Button>
+            </Paper>
+          </Container>
         ) : (
           <>
             {/* COURSE HEADING SECTION WITH ENROLLMENT BUTTON #1 */}
@@ -302,56 +374,58 @@ export default function CourseDetail() {
               )}
 
               {/* COURSE CURRICULUM / COURSE STRUCTURE */}
-              <section className="course-detail-section">
-                <Typography variant="h2" className="course-detail-section-title">
-                  Course Curriculum & Structure
-                </Typography>
-                <Typography className="course-detail-section-sub">
-                  Module-by-module breakdown of sessions, frameworks, and hands-on topics.
-                </Typography>
+              {curriculumModules.length > 0 && (
+                <section className="course-detail-section">
+                  <Typography variant="h2" className="course-detail-section-title">
+                    Course Curriculum & Structure
+                  </Typography>
+                  <Typography className="course-detail-section-sub">
+                    Module-by-module breakdown of sessions, frameworks, and hands-on topics.
+                  </Typography>
 
-                <div className="course-detail-accordion-list">
-                  {curriculumModules.map((mod, idx) => (
-                    <Accordion
-                      key={idx}
-                      defaultExpanded={idx === 0}
-                      elevation={0}
-                      className="course-detail-module-accordion"
-                    >
-                      <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                        <div className="course-detail-module-header">
-                          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <MenuBookOutlinedIcon sx={{ color: '#2563EB', fontSize: 20 }} />
-                            <Typography className="course-detail-module-title">
-                              {mod.moduleTitle}
-                            </Typography>
+                  <div className="course-detail-accordion-list">
+                    {curriculumModules.map((mod, idx) => (
+                      <Accordion
+                        key={idx}
+                        defaultExpanded={idx === 0}
+                        elevation={0}
+                        className="course-detail-module-accordion"
+                      >
+                        <AccordionSummary expandIcon={<ExpandMoreIcon />}>
+                          <div className="course-detail-module-header">
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <MenuBookOutlinedIcon sx={{ color: '#2563EB', fontSize: 20 }} />
+                              <Typography className="course-detail-module-title">
+                                {mod.moduleTitle}
+                              </Typography>
+                            </div>
+                            {mod.duration && (
+                              <Chip
+                                size="small"
+                                label={mod.duration}
+                                variant="outlined"
+                                sx={{ fontWeight: 600 }}
+                              />
+                            )}
                           </div>
-                          {mod.duration && (
-                            <Chip
-                              size="small"
-                              label={mod.duration}
-                              variant="outlined"
-                              sx={{ fontWeight: 600 }}
-                            />
-                          )}
-                        </div>
-                      </AccordionSummary>
-                      <AccordionDetails sx={{ borderTop: '1px solid #F1F5F9', pt: 2 }}>
-                        <ul className="course-detail-lesson-list">
-                          {(mod.lessons || []).map((lesson, lIdx) => (
-                            <li key={lIdx} className="course-detail-lesson-item">
-                              <PlayCircleOutlineIcon sx={{ color: '#2563EB', fontSize: 18, mt: '2px', flexShrink: 0 }} />
-                              <span>{lesson}</span>
-                            </li>
-                          ))}
-                        </ul>
-                      </AccordionDetails>
-                    </Accordion>
-                  ))}
-                </div>
-              </section>
+                        </AccordionSummary>
+                        <AccordionDetails sx={{ borderTop: '1px solid #F1F5F9', pt: 2 }}>
+                          <ul className="course-detail-lesson-list">
+                            {(mod.lessons || []).map((lesson, lIdx) => (
+                              <li key={lIdx} className="course-detail-lesson-item">
+                                <PlayCircleOutlineIcon sx={{ color: '#2563EB', fontSize: 18, mt: '2px', flexShrink: 0 }} />
+                                <span>{lesson}</span>
+                              </li>
+                            ))}
+                          </ul>
+                        </AccordionDetails>
+                      </Accordion>
+                    ))}
+                  </div>
+                </section>
+              )}
 
-              {/* MENTORS (Condensed & hidden on smaller screens for minimal mobile view) */}
+              {/* MENTORS */}
               {course.mentors && course.mentors.length > 0 && (
                 <section className="course-detail-section course-detail-mentors-section-mobile-hide">
                   <Typography variant="h2" className="course-detail-section-title">
@@ -360,7 +434,10 @@ export default function CourseDetail() {
                   <div className="course-detail-mentors-grid">
                     {course.mentors.map((mentor, idx) => (
                       <Paper key={idx} elevation={0} className="course-detail-mentor-card">
-                        <Avatar sx={{ bgcolor: '#2563EB', fontWeight: 700 }}>
+                        <Avatar
+                          src={mentor.avatar || undefined}
+                          sx={{ bgcolor: '#2563EB', fontWeight: 700 }}
+                        >
                           {(mentor.name || 'M').slice(0, 1).toUpperCase()}
                         </Avatar>
                         <div>

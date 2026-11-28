@@ -1,0 +1,13 @@
+$kind: http-request
+name: Admin Delete Note
+method: DELETE
+url: '{{base_url}}/api/notes/admin/:noteId'
+order: 7000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+pathVariables:
+  - key: noteId
+    value: note_001

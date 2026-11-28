@@ -1,0 +1,10 @@
+$kind: http-request
+name: Get Refundable Orders
+method: GET
+url: '{{base_url}}/api/refunds/orders'
+order: 1000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'

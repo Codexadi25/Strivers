@@ -1,0 +1,4 @@
+$kind: collection
+name: Secure Content
+description: 'Gated/secure content endpoints.'
+order: 9000

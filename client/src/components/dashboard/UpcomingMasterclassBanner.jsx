@@ -186,21 +186,12 @@ export default function UpcomingMasterclassBanner({
     }
   }, [isEnrolled, meetingUrl, onUnlock]);
 
-  // Mentors list (with clean fallbacks)
+  // Mentors list (strictly dynamic from database)
   const mentors = useMemo(() => {
-    if (masterclass?.mentors && masterclass.mentors.length > 0) {
+    if (masterclass?.mentors && Array.isArray(masterclass.mentors) && masterclass.mentors.length > 0) {
       return masterclass.mentors;
     }
-    return [
-      {
-        name: 'Aditya Sahu',
-        role: 'Ex Startek: Zomato Executive & Ex Tech. Mahindra: Flipkart L1 CRM',
-      },
-      {
-        name: 'Aishwarya Bhatia',
-        role: 'Ex American Express Executive, Ex Startek: Zomato/Blinkit Team Lead',
-      },
-    ];
+    return [];
   }, [masterclass]);
 
   // =========================================================================

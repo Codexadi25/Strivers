@@ -1,0 +1,16 @@
+$kind: http-request
+name: Raise Support Ticket
+method: POST
+url: '{{base_url}}/api/tickets/raise'
+order: 2000
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "email": "user@example.com",
+      "subject": "Payment issue",
+      "description": "My payment failed"
+    }

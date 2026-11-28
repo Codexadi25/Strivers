@@ -10,9 +10,9 @@ const MentorshipStore = require('../utils/mentorshipStore');
 const { verifyFirebaseToken } = require('../middlewares/authMiddleware');
 
 // Get live mentorship timetable and curriculum (/api/practice/mentorship)
-router.get('/mentorship', (req, res) => {
-  res.setHeader('Cache-Control', 'public, max-age=15, s-maxage=60, stale-while-revalidate=120');
-  const mentorship = MentorshipStore.getMentorship();
+router.get('/mentorship', async (req, res) => {
+  res.setHeader('Cache-Control', 'public, max-age=10, s-maxage=60, stale-while-revalidate=120');
+  const mentorship = await MentorshipStore.getMentorshipAsync();
   return res.json({ success: true, mentorship });
 });
 

@@ -1,0 +1,23 @@
+$kind: http-request
+name: Admin Update Ticket
+method: PATCH
+url: '{{base_url}}/api/tickets/admin/:id'
+order: 7000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+headers:
+  - key: Content-Type
+    value: application/json
+pathVariables:
+  - key: id
+    value: ticket_001
+body:
+  type: json
+  content: |-
+    {
+      "status": "resolved",
+      "adminNote": "Issue resolved"
+    }

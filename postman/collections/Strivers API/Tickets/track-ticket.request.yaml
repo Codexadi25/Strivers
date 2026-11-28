@@ -1,0 +1,8 @@
+$kind: http-request
+name: Track Ticket
+method: GET
+url: '{{base_url}}/api/tickets/track/:query'
+order: 3000
+pathVariables:
+  - key: query
+    value: ticket_001

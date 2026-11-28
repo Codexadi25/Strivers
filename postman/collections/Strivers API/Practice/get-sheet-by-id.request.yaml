@@ -1,0 +1,8 @@
+$kind: http-request
+name: Get Practice Sheet by ID
+method: GET
+url: '{{base_url}}/api/practice/sheets/:sheetId'
+order: 3000
+pathVariables:
+  - key: sheetId
+    value: sheet_001

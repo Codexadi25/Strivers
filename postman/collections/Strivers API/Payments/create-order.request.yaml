@@ -1,0 +1,20 @@
+$kind: http-request
+name: Create Razorpay Order
+method: POST
+url: '{{base_url}}/api/payments/create-order'
+order: 1000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'
+headers:
+  - key: Content-Type
+    value: application/json
+body:
+  type: json
+  content: |-
+    {
+      "planId": "masterclass",
+      "amount": 2100
+    }

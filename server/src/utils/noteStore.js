@@ -27,6 +27,27 @@ function normalizeNote(n) {
 
 let notesCache = loadJsonFile(NOTES_FILE, () => []);
 
+async function seedNotesToMongoIfEmpty() {
+  if (mongoose.connection.readyState !== 1) return;
+  try {
+    const DownloadableNote = require('../models/DownloadableNote');
+    const count = await DownloadableNote.countDocuments().maxTimeMS(3000);
+    if (count === 0 && notesCache && notesCache.length > 0) {
+      for (const n of notesCache) {
+        const norm = normalizeNote(n);
+        const { _id, id, ...dbFields } = norm;
+        await DownloadableNote.findOneAndUpdate(
+          { noteId: norm.noteId.toLowerCase() },
+          { $set: { ...dbFields, noteId: norm.noteId.toLowerCase() } },
+          { upsert: true, new: true, setDefaultsOnInsert: true }
+        ).maxTimeMS(2000);
+      }
+    }
+  } catch (err) {
+    console.warn('[NoteStore] Notice seeding notes to MongoDB:', err.message);
+  }
+}
+
 async function syncNoteToMongo(note) {
   if (mongoose.connection.readyState !== 1 || !note?.noteId) return;
   try {
@@ -36,13 +57,15 @@ async function syncNoteToMongo(note) {
       { noteId: note.noteId.toLowerCase() },
       { $set: { ...dbFields, noteId: note.noteId.toLowerCase() } },
       { upsert: true, new: true, setDefaultsOnInsert: true }
-    ).maxTimeMS(2000);
-  } catch (_) {}
+    ).maxTimeMS(3500);
+  } catch (err) {
+    console.warn('[NoteStore] Notice syncing note to MongoDB:', err.message);
+  }
 }
 
 const NoteStore = {
-  getAll(isAdmin = false, userAccess = null) {
-    return notesCache
+  formatNotesList(list, isAdmin = false, userAccess = null) {
+    return list
       .filter((n) => n.isActive !== false)
       .map((n) => {
         const norm = normalizeNote(n);
@@ -64,6 +87,30 @@ const NoteStore = {
       });
   },
 
+  getAll(isAdmin = false, userAccess = null) {
+    return this.formatNotesList(notesCache, isAdmin, userAccess);
+  },
+
+  async getAllAsync(isAdmin = false, userAccess = null) {
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const DownloadableNote = require('../models/DownloadableNote');
+        await seedNotesToMongoIfEmpty();
+        const dbNotes = await DownloadableNote.find({ isActive: true })
+          .sort({ orderIndex: 1, createdAt: -1 })
+          .lean()
+          .maxTimeMS(3500);
+        if (dbNotes && dbNotes.length > 0) {
+          notesCache = dbNotes.map(normalizeNote);
+          return this.formatNotesList(dbNotes, isAdmin, userAccess);
+        }
+      } catch (err) {
+        console.warn('[NoteStore] Notice fetching notes from MongoDB:', err.message);
+      }
+    }
+    return this.getAll(isAdmin, userAccess);
+  },
+
   getById(id, withData = false) {
     if (!id) return null;
     const clean = String(id).trim().toLowerCase();
@@ -79,7 +126,29 @@ const NoteStore = {
     return norm;
   },
 
-  create(data = {}) {
+  async getByIdAsync(id, withData = false) {
+    if (!id) return null;
+    const clean = String(id).trim().toLowerCase();
+    if (mongoose.connection.readyState === 1) {
+      try {
+        const DownloadableNote = require('../models/DownloadableNote');
+        const doc = await DownloadableNote.findOne({
+          $or: [{ noteId: clean }, { noteId: id }],
+        }).lean().maxTimeMS(3500);
+        if (doc) {
+          const norm = normalizeNote(doc);
+          if (!withData) {
+            const { fileData, ...rest } = norm;
+            return rest;
+          }
+          return norm;
+        }
+      } catch (_) {}
+    }
+    return this.getById(id, withData);
+  },
+
+  async create(data = {}) {
     const noteId = String(data.noteId || data.id || `note-${Date.now()}`).trim();
     let fileData = data.fileData;
     if (!fileData && data.content) {
@@ -105,48 +174,64 @@ const NoteStore = {
     }
 
     saveJsonFile(NOTES_FILE, notesCache);
-    syncNoteToMongo(newNote);
+    await syncNoteToMongo(newNote);
     return newNote;
   },
 
-  update(id, updates = {}) {
+  async update(id, updates = {}) {
     const clean = String(id || '').trim().toLowerCase();
-    const idx = notesCache.findIndex(
+    let idx = notesCache.findIndex(
       (n) => String(n.noteId || '').toLowerCase() === clean || String(n.id || '').toLowerCase() === clean
     );
-    if (idx === -1) return null;
 
-    let fileData = updates.fileData !== undefined ? updates.fileData : notesCache[idx].fileData;
+    let existing = idx >= 0 ? notesCache[idx] : null;
+    if (!existing && mongoose.connection.readyState === 1) {
+      try {
+        const DownloadableNote = require('../models/DownloadableNote');
+        existing = await DownloadableNote.findOne({ noteId: clean }).lean();
+      } catch (_) {}
+    }
+
+    if (!existing) return null;
+
+    let fileData = updates.fileData !== undefined ? updates.fileData : existing.fileData;
     if (updates.content) {
       fileData = Buffer.from(updates.content, 'utf8').toString('base64');
     }
 
     const merged = normalizeNote({
-      ...notesCache[idx],
+      ...existing,
       ...updates,
       fileData,
-      noteId: notesCache[idx].noteId,
+      noteId: existing.noteId || clean,
       updatedAt: new Date().toISOString(),
     });
 
-    notesCache[idx] = merged;
+    if (idx >= 0) {
+      notesCache[idx] = merged;
+    } else {
+      notesCache.unshift(merged);
+    }
     saveJsonFile(NOTES_FILE, notesCache);
-    syncNoteToMongo(merged);
+    await syncNoteToMongo(merged);
     return merged;
   },
 
-  delete(id) {
+  async delete(id) {
     const clean = String(id || '').trim().toLowerCase();
     const idx = notesCache.findIndex(
       (n) => String(n.noteId || '').toLowerCase() === clean || String(n.id || '').toLowerCase() === clean
     );
-    if (idx === -1) return false;
-    const removed = notesCache.splice(idx, 1)[0];
-    saveJsonFile(NOTES_FILE, notesCache);
-    if (mongoose.connection.readyState === 1 && removed?.noteId) {
+    let removedNoteId = clean;
+    if (idx !== -1) {
+      const removed = notesCache.splice(idx, 1)[0];
+      removedNoteId = removed?.noteId || clean;
+      saveJsonFile(NOTES_FILE, notesCache);
+    }
+    if (mongoose.connection.readyState === 1 && removedNoteId) {
       try {
         const DownloadableNote = require('../models/DownloadableNote');
-        DownloadableNote.deleteOne({ noteId: removed.noteId.toLowerCase() }).catch(() => {});
+        await DownloadableNote.deleteOne({ noteId: removedNoteId.toLowerCase() }).maxTimeMS(3500);
       } catch (_) {}
     }
     return true;

@@ -1,0 +1,10 @@
+$kind: collection
+name: Strivers API
+description: 'Complete API collection for the Strivers platform, organized by domain area.'
+variables:
+  - key: base_url
+    value: 'http://localhost:5000'
+  - key: auth_token
+    value: ''
+  - key: admin_token
+    value: ''

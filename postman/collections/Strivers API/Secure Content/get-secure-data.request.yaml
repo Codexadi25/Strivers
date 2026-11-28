@@ -1,0 +1,10 @@
+$kind: http-request
+name: Get Gated Content
+method: GET
+url: '{{base_url}}/api/secure/data'
+order: 1000
+auth:
+  type: bearer
+  credentials:
+    - key: token
+      value: '{{auth_token}}'

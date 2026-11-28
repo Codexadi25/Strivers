@@ -1,0 +1,4 @@
+$kind: collection
+name: Practice
+description: 'Practice sheets and mentorship endpoints.'
+order: 5000

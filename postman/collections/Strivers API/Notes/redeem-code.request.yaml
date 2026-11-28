@@ -1,0 +1,17 @@
+$kind: http-request
+name: Redeem Secret Code for Note
+method: POST
+url: '{{base_url}}/api/notes/:noteId/redeem-code'
+order: 3000
+headers:
+  - key: Content-Type
+    value: application/json
+pathVariables:
+  - key: noteId
+    value: note_001
+body:
+  type: json
+  content: |-
+    {
+      "code": "STRIVERS2026"
+    }

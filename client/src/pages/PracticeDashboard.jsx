@@ -19,7 +19,6 @@ import AnalyticsProfileView from '../components/dashboard/AnalyticsProfileView';
 import DashboardModals from '../components/dashboard/DashboardModals';
 
 import { TOPICS } from '../data/practiceSheetData';
-import { DOWNLOADABLE_NOTES } from '../data/downloadableNotesData';
 import { auth } from '../services/firebase';
 import api from '../utils/api';
 import { getAuthUser, getAuthToken } from '../utils/authStorage';
@@ -64,9 +63,11 @@ export default function PracticeDashboard() {
 
   // Live Mentorship Data
   const [liveMentorship, setLiveMentorship] = useState(null);
+  const [loadingMentorship, setLoadingMentorship] = useState(true);
 
   // Downloadable Notes & Strict In-App Viewer Engine
   const [dbNotes, setDbNotes] = useState([]);
+  const [loadingNotes, setLoadingNotes] = useState(true);
   const [activeSecretCodeNote, setActiveSecretCodeNote] = useState(null);
   const [inputSecretCode, setInputSecretCode] = useState('');
   const [secretCodeError, setSecretCodeError] = useState(null);
@@ -253,6 +254,9 @@ export default function PracticeDashboard() {
       })
       .catch((err) => {
         console.warn('Notes fetch fallback:', err?.message || err);
+      })
+      .finally(() => {
+        if (isMounted) setLoadingNotes(false);
       });
 
     // Fetch Live Mentorship Timetable & Curriculum
@@ -264,7 +268,10 @@ export default function PracticeDashboard() {
           setLiveMentorship(res.data.mentorship);
         }
       })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => {
+        if (isMounted) setLoadingMentorship(false);
+      });
 
     // Fetch Live Courses & Masterclasses for Live Mentorship Room
     api
@@ -502,24 +509,12 @@ export default function PracticeDashboard() {
   const mediumSolved = mediumProblems.filter((p) => solvedMap[p.id]).length;
   const hardSolved = hardProblems.filter((p) => solvedMap[p.id]).length;
 
-  // Downloadable notes (Dynamic from MongoDB with Free & Paid classification)
+  // Downloadable notes (Dynamic strictly from MongoDB)
   const combinedNotesList = useMemo(() => {
-    if (dbNotes && dbNotes.length > 0) {
+    if (Array.isArray(dbNotes) && dbNotes.length > 0) {
       return dbNotes;
     }
-    return DOWNLOADABLE_NOTES.map((n, idx) => ({
-      noteId: n.id,
-      title: n.title,
-      subtitle: n.subtitle,
-      tag: n.tag,
-      color: n.color || '#3B82F6',
-      type: idx === 0 || idx === 1 ? 'free' : 'paid',
-      fileType: 'html',
-      fileSize: 52000,
-      hasAccess: idx === 0 || idx === 1,
-      isLocked: idx > 1,
-      accessReason: idx > 1 ? 'Masterclass Secret Code or Enrollment Required' : 'Free Note',
-    }));
+    return [];
   }, [dbNotes]);
 
   const filteredNotes = useMemo(() => {
@@ -1073,6 +1068,7 @@ export default function PracticeDashboard() {
               isUserEnrolledInClass={isUserEnrolledInClass}
               userAuthData={userAuthData}
               liveMentorshipData={liveMentorship}
+              loadingMentorship={loadingMentorship}
               onNavigateToNotes={() => setActiveTab('notes')}
               onUnlock={() =>
                 navigate(
@@ -1090,6 +1086,7 @@ export default function PracticeDashboard() {
               userAuthData={userAuthData}
               userProfile={userProfile}
               filteredNotes={filteredNotes}
+              loadingNotes={loadingNotes}
               onOpenNote={handleOpenNote}
             />
           )}

@@ -364,10 +364,10 @@ router.post('/courses', (req, res) => {
   }
 });
 
-router.put('/courses/:id', (req, res) => {
+router.put('/courses/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const updatedCourse = CourseStore.update(id, req.body);
+    const updatedCourse = await CourseStore.update(id, req.body);
     ActivityOrderStore.addLog({
       event: 'PRICE_UPDATED',
       userEmail: req.user?.email,
@@ -385,10 +385,10 @@ router.put('/courses/:id', (req, res) => {
   }
 });
 
-router.delete('/courses/:id', (req, res) => {
+router.delete('/courses/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const deleted = CourseStore.delete(id);
+    const deleted = await CourseStore.delete(id);
     ActivityOrderStore.addLog({
       event: 'COURSE_DEACTIVATED',
       userEmail: req.user?.email,
@@ -428,9 +428,9 @@ router.put('/catalog-meta', (req, res) => {
 // ==========================================
 // 3. MASTERCLASSES, SLOTS & DRM MATERIALS
 // ==========================================
-router.get('/masterclasses', (req, res) => {
+router.get('/masterclasses', async (req, res) => {
   try {
-    const all = CourseStore.getAll();
+    const all = await CourseStore.getAllAsync();
     const list = all.filter((p) => p.category === 'masterclass' || p.isMasterclass || p.productId === 'masterclass');
     res.json({ success: true, masterclasses: list.length > 0 ? list : [all[0] || DEFAULT_COURSES[0]] });
   } catch (err) {
@@ -438,10 +438,10 @@ router.get('/masterclasses', (req, res) => {
   }
 });
 
-router.put('/masterclasses/:id', (req, res) => {
+router.put('/masterclasses/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const updated = CourseStore.update(id, req.body);
+    const updated = await CourseStore.update(id, req.body);
     ActivityOrderStore.addLog({
       event: 'MASTERCLASS_UPDATED',
       userEmail: req.user?.email,
@@ -460,10 +460,10 @@ router.put('/masterclasses/:id', (req, res) => {
   }
 });
 
-router.put('/masterclasses/:id/meeting', (req, res) => {
+router.put('/masterclasses/:id/meeting', async (req, res) => {
   try {
     const { id } = req.params;
-    const updated = CourseStore.update(id, req.body);
+    const updated = await CourseStore.update(id, req.body);
     ActivityOrderStore.addLog({
       event: 'MASTERCLASS_MEETING_UPDATED',
       userEmail: req.user?.email,
@@ -482,19 +482,19 @@ router.put('/masterclasses/:id/meeting', (req, res) => {
   }
 });
 
-router.get(['/masterclasses/:id/materials', '/courses/:id/materials'], (req, res) => {
+router.get(['/masterclasses/:id/materials', '/courses/:id/materials'], async (req, res) => {
   try {
-    const current = CourseStore.getById(req.params.id) || {};
+    const current = (await CourseStore.getByIdAsync(req.params.id)) || {};
     res.json({ success: true, count: (current.notesAndPdfs || []).length, materials: current.notesAndPdfs || [] });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-router.put(['/masterclasses/:id/materials/:materialId', '/courses/:id/materials/:materialId'], (req, res) => {
+router.put(['/masterclasses/:id/materials/:materialId', '/courses/:id/materials/:materialId'], async (req, res) => {
   try {
     const { id, materialId } = req.params;
-    const result = CourseStore.updateMaterial(id, materialId, req.body);
+    const result = await CourseStore.updateMaterial(id, materialId, req.body);
     if (!result) {
       return res.status(404).json({ success: false, message: 'Study material or course not found.' });
     }
@@ -517,81 +517,48 @@ router.put(['/masterclasses/:id/materials/:materialId', '/courses/:id/materials/
   }
 });
 
-router.post(['/masterclasses/:id/materials', '/courses/:id/materials'], (req, res) => {
+router.post(['/masterclasses/:id/materials', '/courses/:id/materials'], async (req, res) => {
   try {
     const { id } = req.params;
-    const current = CourseStore.getById(id) || {};
-    const existingMaterials = Array.isArray(current.notesAndPdfs) ? current.notesAndPdfs : [];
-    const fileType = (req.body.fileType || 'notes').toLowerCase();
-    const mimeType =
-      req.body.mimeType ||
-      (fileType === 'pdf'
-        ? 'application/pdf'
-        : fileType === 'html'
-        ? 'text/html'
-        : 'text/markdown');
-    const textContent =
-      req.body.content ||
-      req.body.htmlContent ||
-      `# ${req.body.title || 'Study Material'}\n\nProtected DRM Study Guide.`;
-    const fileData =
-      req.body.fileData ||
-      (req.body.htmlContent
-        ? Buffer.from(req.body.htmlContent, 'utf-8').toString('base64')
-        : Buffer.from(textContent, 'utf-8').toString('base64'));
-
-    const newDoc = {
-      materialId: `mat_${Date.now()}`,
-      title: req.body.title || 'Study Material & Notes',
-      description: req.body.description || (fileType === 'html' ? 'Rich HTML Study Guide' : 'DRM Protected Study Resource'),
-      fileType,
-      mimeType,
-      fileData,
-      fileSize: fileData.length,
-      drmLevel: req.body.drmLevel || 'DRM_ENFORCED',
-      viewOnly: true,
-      addedAt: new Date().toISOString(),
-    };
-    const updated = CourseStore.update(id, {
-      notesAndPdfs: [...existingMaterials, newDoc],
-    });
+    const result = await CourseStore.addMaterial(id, req.body);
+    if (!result) {
+      return res.status(404).json({ success: false, message: 'Course not found.' });
+    }
     res.json({
       success: true,
       message: 'Study material securely attached to course.',
-      material: newDoc,
-      materialsCount: (updated?.notesAndPdfs || []).length,
+      material: result.material,
+      materialsCount: (result.course?.notesAndPdfs || []).length,
+      course: result.course,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-router.delete(['/masterclasses/:id/materials/:materialId', '/courses/:id/materials/:materialId'], (req, res) => {
+router.delete(['/masterclasses/:id/materials/:materialId', '/courses/:id/materials/:materialId'], async (req, res) => {
   try {
     const { id, materialId } = req.params;
-    const current = CourseStore.getById(id) || {};
-    const existing = Array.isArray(current.notesAndPdfs) ? current.notesAndPdfs : [];
-    const filtered = existing.filter((m) => String(m.materialId) !== String(materialId));
-    const updated = CourseStore.update(id, { notesAndPdfs: filtered });
-    res.json({ success: true, message: 'Material removed.', materialsCount: (updated?.notesAndPdfs || []).length });
+    const updated = await CourseStore.deleteMaterial(id, materialId);
+    res.json({ success: true, message: 'Material removed.', materialsCount: (updated?.notesAndPdfs || []).length, course: updated });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-router.get(['/masterclasses/:id/slots', '/courses/:id/slots'], (req, res) => {
+router.get(['/masterclasses/:id/slots', '/courses/:id/slots'], async (req, res) => {
   try {
-    const current = CourseStore.getById(req.params.id) || {};
+    const current = (await CourseStore.getByIdAsync(req.params.id)) || {};
     res.json({ success: true, count: (current.timingSlots || []).length, slots: current.timingSlots || [] });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-router.put(['/masterclasses/:id/slots/:slotId', '/courses/:id/slots/:slotId'], (req, res) => {
+router.put(['/masterclasses/:id/slots/:slotId', '/courses/:id/slots/:slotId'], async (req, res) => {
   try {
     const { id, slotId } = req.params;
-    const result = CourseStore.updateSlot(id, slotId, req.body);
+    const result = await CourseStore.updateSlot(id, slotId, req.body);
     if (!result) {
       return res.status(404).json({ success: false, message: 'Timing slot or course not found.' });
     }
@@ -614,49 +581,30 @@ router.put(['/masterclasses/:id/slots/:slotId', '/courses/:id/slots/:slotId'], (
   }
 });
 
-router.post(['/masterclasses/:id/slots', '/courses/:id/slots'], (req, res) => {
+router.post(['/masterclasses/:id/slots', '/courses/:id/slots'], async (req, res) => {
   try {
     const { id } = req.params;
-    const current = CourseStore.getById(id) || {};
-    const existingSlots = Array.isArray(current.timingSlots) ? current.timingSlots : [];
-    const newSlot = {
-      slotId: `slot_${Date.now()}`,
-      title: req.body.title || req.body.dateTime || 'Upcoming Live Session',
-      date: req.body.date || req.body.dateTime || 'Upcoming Sunday',
-      dateTime: req.body.dateTime || req.body.date || 'Upcoming Sunday 11:00 AM IST',
-      startTime: req.body.startTime || '11:00 AM',
-      endTime: req.body.endTime || '01:00 PM',
-      timezone: req.body.timezone || 'IST',
-      mentorName: req.body.mentorName || 'Unicorn Mentors',
-      mentorRole: req.body.mentorRole || '',
-      agenda: Array.isArray(req.body.agenda) ? req.body.agenda : [],
-      capacity: Number(req.body.capacity) || 100,
-      active: req.body.isActive !== false && req.body.active !== false,
-      isActive: req.body.isActive !== false && req.body.active !== false,
-      addedAt: new Date().toISOString(),
-    };
-    const updated = CourseStore.update(id, {
-      timingSlots: [...existingSlots, newSlot],
-    });
+    const result = await CourseStore.addSlot(id, req.body);
+    if (!result) {
+      return res.status(404).json({ success: false, message: 'Course not found.' });
+    }
     res.json({
       success: true,
       message: 'Live timing slot added successfully.',
-      slot: newSlot,
-      slotsCount: (updated?.timingSlots || []).length,
+      slot: result.slot,
+      slotsCount: (result.course?.timingSlots || []).length,
+      course: result.course,
     });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
 });
 
-router.delete(['/masterclasses/:id/slots/:slotId', '/courses/:id/slots/:slotId'], (req, res) => {
+router.delete(['/masterclasses/:id/slots/:slotId', '/courses/:id/slots/:slotId'], async (req, res) => {
   try {
     const { id, slotId } = req.params;
-    const current = CourseStore.getById(id) || {};
-    const existing = Array.isArray(current.timingSlots) ? current.timingSlots : [];
-    const filtered = existing.filter((s) => String(s.slotId) !== String(slotId));
-    const updated = CourseStore.update(id, { timingSlots: filtered });
-    res.json({ success: true, message: 'Timing slot removed.', slotsCount: (updated?.timingSlots || []).length });
+    const updated = await CourseStore.deleteSlot(id, slotId);
+    res.json({ success: true, message: 'Timing slot removed.', slotsCount: (updated?.timingSlots || []).length, course: updated });
   } catch (err) {
     res.status(500).json({ success: false, message: err.message });
   }
@@ -1276,57 +1224,81 @@ router.delete('/practice/:id/topics/:topicId/problems/:problemId', (req, res) =>
 // ==========================================
 // 8.1 DOWNLOADABLE NOTES VAULT (Admin Control)
 // ==========================================
-router.get('/notes', (req, res) => {
-  const notes = NoteStore.getAll(true);
-  res.json({ success: true, count: notes.length, notes });
-});
-
-router.post('/notes', (req, res) => {
-  const created = NoteStore.create(req.body);
-  ActivityOrderStore.addLog({
-    event: 'NOTE_CREATED',
-    userEmail: req.user?.email,
-    ip: req.ip || '127.0.0.1',
-    metadata: { noteId: created.noteId, title: created.title },
-    tag: 'NOTES',
-  });
-  res.status(201).json({ success: true, message: 'Downloadable Note saved to vault.', note: created });
-});
-
-router.put('/notes/:id', (req, res) => {
-  const updated = NoteStore.update(req.params.id, req.body);
-  if (updated) {
-    return res.json({ success: true, message: 'Note updated.', note: updated });
+router.get('/notes', async (req, res) => {
+  try {
+    const notes = await NoteStore.getAllAsync(true);
+    res.json({ success: true, count: notes.length, notes });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
-  return res.status(404).json({ success: false, message: 'Note not found.' });
 });
 
-router.delete('/notes/:id', (req, res) => {
-  const ok = NoteStore.delete(req.params.id);
-  if (ok) {
-    return res.json({ success: true, message: 'Note deleted from database.' });
+router.post('/notes', async (req, res) => {
+  try {
+    const created = await NoteStore.create(req.body);
+    ActivityOrderStore.addLog({
+      event: 'NOTE_CREATED',
+      userEmail: req.user?.email,
+      ip: req.ip || '127.0.0.1',
+      metadata: { noteId: created.noteId, title: created.title },
+      tag: 'NOTES',
+    });
+    res.status(201).json({ success: true, message: 'Downloadable Note saved to vault.', note: created });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
   }
-  return res.status(404).json({ success: false, message: 'Note not found.' });
+});
+
+router.put('/notes/:id', async (req, res) => {
+  try {
+    const updated = await NoteStore.update(req.params.id, req.body);
+    if (updated) {
+      return res.json({ success: true, message: 'Note updated.', note: updated });
+    }
+    return res.status(404).json({ success: false, message: 'Note not found.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
+});
+
+router.delete('/notes/:id', async (req, res) => {
+  try {
+    const ok = await NoteStore.delete(req.params.id);
+    if (ok) {
+      return res.json({ success: true, message: 'Note deleted from database.' });
+    }
+    return res.status(404).json({ success: false, message: 'Note not found.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
 });
 
 // ==========================================
 // 8.2 LIVE MENTORSHIP SCHEDULE (Admin Control)
 // ==========================================
-router.get('/mentorship', (req, res) => {
-  const mentorship = MentorshipStore.getMentorship();
-  res.json({ success: true, mentorship });
+router.get('/mentorship', async (req, res) => {
+  try {
+    const mentorship = await MentorshipStore.getMentorshipAsync();
+    res.json({ success: true, mentorship });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
 });
 
-router.put('/mentorship', (req, res) => {
-  const updated = MentorshipStore.updateMentorship(req.body);
-  ActivityOrderStore.addLog({
-    event: 'MENTORSHIP_UPDATED',
-    userEmail: req.user?.email,
-    ip: req.ip || '127.0.0.1',
-    metadata: { nextSessionTitle: updated?.nextSession?.title },
-    tag: 'MENTORSHIP',
-  });
-  res.json({ success: true, message: 'Live Mentorship Schedule updated and synced.', mentorship: updated });
+router.put('/mentorship', async (req, res) => {
+  try {
+    const updated = await MentorshipStore.updateMentorship(req.body);
+    ActivityOrderStore.addLog({
+      event: 'MENTORSHIP_UPDATED',
+      userEmail: req.user?.email,
+      ip: req.ip || '127.0.0.1',
+      metadata: { nextSessionTitle: updated?.nextSession?.title },
+      tag: 'MENTORSHIP',
+    });
+    res.json({ success: true, message: 'Live Mentorship Schedule updated and synced.', mentorship: updated });
+  } catch (err) {
+    res.status(500).json({ success: false, message: err.message });
+  }
 });
 
 // ==========================================

@@ -1,0 +1,5 @@
+$kind: http-request
+name: Get Mentorship Timetable
+method: GET
+url: '{{base_url}}/api/practice/mentorship'
+order: 1000
