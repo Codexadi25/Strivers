@@ -15,6 +15,7 @@ const NoteStore = require('../utils/noteStore');
 const {
   adminGetJobs,
   adminCreateJob,
+  adminUpdateJob,
   adminDeleteJob,
 } = require('../controllers/jobController');
 const MentorshipStore = require('../utils/mentorshipStore');
@@ -1341,6 +1342,7 @@ router.post('/refunds', (req, res) => {
 // ==========================================
 router.get('/jobs', adminGetJobs);
 router.post('/jobs', adminCreateJob);
+router.put('/jobs/:id', adminUpdateJob);
 router.delete('/jobs/:id', adminDeleteJob);
 
 module.exports = router;

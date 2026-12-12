@@ -161,6 +161,27 @@ export function Header({ user: initialUser }) {
             <span className="header-badge-live">LIVE</span>
           </Link>
 
+          <Link
+            to="/jobs"
+            className={`header-nav-link ${isCurrent('/jobs') ? 'active' : ''}`}
+          >
+            <span>Jobs</span>
+            <span
+              className="header-badge-live"
+              style={{
+                background: 'linear-gradient(135deg, #2563eb, #3b82f6)',
+                color: '#ffffff',
+                borderRadius: '9999px',
+                padding: '2px 7px',
+                fontSize: '0.65rem',
+                fontWeight: 700,
+                letterSpacing: '0.04em',
+              }}
+            >
+              NEW
+            </span>
+          </Link>
+
           {activeUser && (
             <Link
               to="/courses?tab=my-access"

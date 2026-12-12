@@ -64,9 +64,53 @@ const jobSchema = new mongoose.Schema(
     },
     applyUrl: {
       type: String,
-      required: true,
+      default: '',
       trim: true,
     },
+    applyButtonText: {
+      type: String,
+      default: 'Apply Now',
+      trim: true,
+    },
+    hrContact: {
+      name: { type: String, default: '', trim: true },
+      email: { type: String, default: '', trim: true },
+      phone: { type: String, default: '', trim: true },
+    },
+    additionalNote: {
+      type: String,
+      default: '',
+      trim: true,
+    },
+    customDetails: [
+      {
+        label: { type: String, trim: true },
+        value: { type: String, trim: true },
+      },
+    ],
+    additionalLinks: [
+      {
+        label: { type: String, trim: true },
+        url: { type: String, trim: true },
+      },
+    ],
+    interviewPrep: {
+      label: { type: String, default: 'Interview Preparation', trim: true },
+      url: { type: String, default: '/practice', trim: true },
+    },
+    extraSections: [
+      {
+        title: { type: String, trim: true },
+        content: { type: String, trim: true },
+      },
+    ],
+    extraButtons: [
+      {
+        label: { type: String, trim: true },
+        url: { type: String, trim: true },
+        placement: { type: String, enum: ['left', 'right'], default: 'left' },
+      },
+    ],
     // Distinct dates:
     // 1. postDate: when the job was posted
     // 2. lastDateOfApplication: deadline for candidates to apply

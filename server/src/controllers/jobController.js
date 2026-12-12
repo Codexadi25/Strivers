@@ -20,6 +20,47 @@ const normalizeStringArray = (val) => {
   return [];
 };
 
+const normalizeCustomDetails = (val) => {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map((item) => ({
+      label: String(item?.label || '').trim(),
+      value: String(item?.value || '').trim(),
+    }))
+    .filter((item) => item.label && item.value);
+};
+
+const normalizeAdditionalLinks = (val) => {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map((item) => ({
+      label: String(item?.label || '').trim(),
+      url: String(item?.url || '').trim(),
+    }))
+    .filter((item) => item.label && item.url);
+};
+
+const normalizeExtraSections = (val) => {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map((item) => ({
+      title: String(item?.title || '').trim(),
+      content: String(item?.content || '').trim(),
+    }))
+    .filter((item) => item.title && item.content);
+};
+
+const normalizeExtraButtons = (val) => {
+  if (!Array.isArray(val)) return [];
+  return val
+    .map((item) => ({
+      label: String(item?.label || '').trim(),
+      url: String(item?.url || '').trim(),
+      placement: item?.placement === 'right' ? 'right' : 'left',
+    }))
+    .filter((item) => item.label && item.url);
+};
+
 /**
  * Purge expired jobs immediately so stale vacancies never appear
  * even before MongoDB's 60-second TTL background sweep runs.
@@ -130,16 +171,28 @@ exports.adminCreateJob = async (req, res) => {
       requirements,
       skills,
       applyUrl,
+      applyButtonText,
+      hrContact,
+      additionalNote,
+      customDetails,
+      additionalLinks,
+      interviewPrep,
+      extraSections,
+      extraButtons,
       postDate,
       lastDateOfApplication,
       expiryDate,
     } = req.body;
 
-    if (!title || !company || !location || !description || !applyUrl || !lastDateOfApplication || !expiryDate) {
+    const hasApplyMethod =
+      (applyUrl && applyUrl.trim()) ||
+      (hrContact && (hrContact.email?.trim() || hrContact.phone?.trim()));
+
+    if (!title || !company || !location || !description || !hasApplyMethod || !lastDateOfApplication || !expiryDate) {
       return res.status(400).json({
         success: false,
         message:
-          'Missing required fields: title, company, location, description, applyUrl, lastDateOfApplication, and expiryDate are required.',
+          'Missing required fields: title, company, location, description, lastDateOfApplication, expiryDate, and either applyUrl or HR contact (email/phone) are required.',
       });
     }
 
@@ -178,7 +231,22 @@ exports.adminCreateJob = async (req, res) => {
       description,
       requirements: normalizeStringArray(requirements),
       skills: normalizeStringArray(skills),
-      applyUrl: applyUrl.trim(),
+      applyUrl: (applyUrl || '').trim(),
+      applyButtonText: (applyButtonText || 'Apply Now').trim(),
+      hrContact: {
+        name: (hrContact?.name || '').trim(),
+        email: (hrContact?.email || '').trim(),
+        phone: (hrContact?.phone || '').trim(),
+      },
+      additionalNote: (additionalNote || '').trim(),
+      customDetails: normalizeCustomDetails(customDetails),
+      additionalLinks: normalizeAdditionalLinks(additionalLinks),
+      interviewPrep: {
+        label: (interviewPrep?.label || 'Interview Preparation').trim(),
+        url: (interviewPrep?.url || '/practice').trim(),
+      },
+      extraSections: normalizeExtraSections(extraSections),
+      extraButtons: normalizeExtraButtons(extraButtons),
       postDate: parsedPostDate,
       lastDateOfApplication: parsedLastDate,
       expiryDate: parsedExpiryDate,
@@ -200,6 +268,96 @@ exports.adminCreateJob = async (req, res) => {
       });
     }
     return res.status(500).json({ success: false, message: 'Failed to create job vacancy.' });
+  }
+};
+
+// Admin (serverClient): Update an existing job vacancy
+exports.adminUpdateJob = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const query = { $or: [{ jobId: id.toLowerCase() }] };
+    if (/^[0-9a-fA-F]{24}$/.test(id)) {
+      query.$or.push({ _id: id });
+    }
+
+    const existing = await Job.findOne(query);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Job vacancy not found.' });
+    }
+
+    const {
+      title,
+      company,
+      companyLogo,
+      location,
+      jobType,
+      workMode,
+      experienceLevel,
+      salaryRange,
+      description,
+      requirements,
+      skills,
+      applyUrl,
+      applyButtonText,
+      hrContact,
+      additionalNote,
+      customDetails,
+      additionalLinks,
+      interviewPrep,
+      extraSections,
+      extraButtons,
+      postDate,
+      lastDateOfApplication,
+      expiryDate,
+      isActive,
+    } = req.body;
+
+    if (title !== undefined) existing.title = title.trim();
+    if (company !== undefined) existing.company = company.trim();
+    if (companyLogo !== undefined) existing.companyLogo = companyLogo.trim();
+    if (location !== undefined) existing.location = location.trim();
+    if (jobType !== undefined) existing.jobType = jobType;
+    if (workMode !== undefined) existing.workMode = workMode;
+    if (experienceLevel !== undefined) existing.experienceLevel = experienceLevel.trim();
+    if (salaryRange !== undefined) existing.salaryRange = salaryRange.trim();
+    if (description !== undefined) existing.description = description;
+    if (requirements !== undefined) existing.requirements = normalizeStringArray(requirements);
+    if (skills !== undefined) existing.skills = normalizeStringArray(skills);
+    if (applyUrl !== undefined) existing.applyUrl = applyUrl.trim();
+    if (applyButtonText !== undefined) existing.applyButtonText = (applyButtonText || 'Apply Now').trim();
+    if (hrContact !== undefined) {
+      existing.hrContact = {
+        name: (hrContact?.name || '').trim(),
+        email: (hrContact?.email || '').trim(),
+        phone: (hrContact?.phone || '').trim(),
+      };
+    }
+    if (additionalNote !== undefined) existing.additionalNote = additionalNote.trim();
+    if (customDetails !== undefined) existing.customDetails = normalizeCustomDetails(customDetails);
+    if (additionalLinks !== undefined) existing.additionalLinks = normalizeAdditionalLinks(additionalLinks);
+    if (interviewPrep !== undefined) {
+      existing.interviewPrep = {
+        label: (interviewPrep?.label || 'Interview Preparation').trim(),
+        url: (interviewPrep?.url || '/practice').trim(),
+      };
+    }
+    if (extraSections !== undefined) existing.extraSections = normalizeExtraSections(extraSections);
+    if (extraButtons !== undefined) existing.extraButtons = normalizeExtraButtons(extraButtons);
+    if (postDate) existing.postDate = new Date(postDate);
+    if (lastDateOfApplication) existing.lastDateOfApplication = new Date(lastDateOfApplication);
+    if (expiryDate) existing.expiryDate = new Date(expiryDate);
+    if (typeof isActive === 'boolean') existing.isActive = isActive;
+
+    await existing.save();
+
+    return res.status(200).json({
+      success: true,
+      message: 'Job vacancy updated successfully.',
+      job: existing,
+    });
+  } catch (err) {
+    console.error('adminUpdateJob error:', err);
+    return res.status(500).json({ success: false, message: 'Failed to update job vacancy.' });
   }
 };
 

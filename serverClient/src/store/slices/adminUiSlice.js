@@ -1,7 +1,7 @@
 import { createSlice } from '@reduxjs/toolkit';
 
 const initialState = {
-  activeTab: 'pricing',
+  activeTab: 'telemetry',
   isDark: false,
   refreshKey: 0,
   liveStatus: null,
@@ -12,7 +12,7 @@ export const adminUiSlice = createSlice({
   initialState,
   reducers: {
     setActiveTab: (state, action) => {
-      state.activeTab = action.payload || 'pricing';
+      state.activeTab = action.payload || 'telemetry';
     },
     setIsDark: (state, action) => {
       state.isDark = Boolean(action.payload);
