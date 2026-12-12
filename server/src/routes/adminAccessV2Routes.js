@@ -12,6 +12,11 @@ const UserStore = require('../utils/userStore');
 const CatalogStore = require('../utils/catalogStore');
 const PracticeStore = require('../utils/practiceStore');
 const NoteStore = require('../utils/noteStore');
+const {
+  adminGetJobs,
+  adminCreateJob,
+  adminDeleteJob,
+} = require('../controllers/jobController');
 const MentorshipStore = require('../utils/mentorshipStore');
 const ActivityOrderStore = require('../utils/activityOrderStore');
 const { verifyFirebaseToken, verifyAdmin } = require('../middlewares/authMiddleware');
@@ -1330,5 +1335,12 @@ router.post('/refunds', (req, res) => {
   });
   res.status(201).json({ success: true, message: 'Refund initiated and logged.', refund: newR });
 });
+
+// ==========================================
+// 10. JOBS & PLACEMENT OPPORTUNITIES
+// ==========================================
+router.get('/jobs', adminGetJobs);
+router.post('/jobs', adminCreateJob);
+router.delete('/jobs/:id', adminDeleteJob);
 
 module.exports = router;

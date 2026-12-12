@@ -10,6 +10,7 @@ import LoginPage from './pages/LoginPage';
 import CoursesPage from './pages/CoursesPage';
 import MentorshipPage from './pages/MentorshipPage';
 import NotesPage from './pages/NotesPage';
+import JobsPage from './pages/JobsPage';
 import TelemetryPage from './pages/TelemetryPage';
 import OrdersPage from './pages/OrdersPage';
 import LifelinePage from './pages/LifelinePage';
@@ -119,6 +120,8 @@ function AppContent() {
         return <MentorshipPage key={refreshKey} />;
       case 'notes':
         return <NotesPage key={refreshKey} />;
+      case 'jobs':
+        return <JobsPage key={refreshKey} />;
       case 'telemetry':
         return <TelemetryPage key={refreshKey} onTabChange={handleTabChange} />;
       case 'orders':

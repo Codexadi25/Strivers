@@ -11,6 +11,8 @@ import ForgotPassword from './pages/ForgotPassword';
 import ResetPassword from './pages/ResetPassword';
 import { ViewerPage } from './pages/ViewerPage';
 import PracticeDashboard from './pages/PracticeDashboard';
+import Jobs from './pages/Jobs';
+import JobDetail from './pages/JobDetail';
 import { trackPageView, setupGlobalActivityTracking } from './utils/analytics';
 
 /**
@@ -48,6 +50,10 @@ function App() {
         <Route path="/courses/:id" element={<CourseDetail />} />
         <Route path="/courses/:id/access" element={<CourseAccess />} />
         <Route path="/viewer" element={<ViewerPage />} />
+
+        {/* Jobs & Placement Opportunities */}
+        <Route path="/jobs" element={<Jobs />} />
+        <Route path="/jobs/:id" element={<JobDetail />} />
 
         {/* Auth & Member Onboarding */}
         <Route path="/login" element={<Login />} />
